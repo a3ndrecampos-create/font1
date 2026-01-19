@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Prix - Ranking Vertical Tempo Real</title>
+    <style>
+        #waiting-room { 
+            overflow-x: auto; 
+            gap: 50px; 
+            scrollbar-width: none; 
+            -ms-overflow-style: none; 
+        }
+        #waiting-room::-webkit-scrollbar { display: none; }
+        
+        body { margin: 0; background: #050505; font-family: 'Segoe UI', Arial; display: flex; flex-direction: column; align-items: center; color: white; overflow: hidden; height: 100vh; }
+        canvas { width: 100%; max-width: 1200px; height: 650px; background: #0f0f0f; border: 3px solid #333; border-radius: 15px; margin-top: 5px; box-shadow: 0 0 50px rgba(0,0,0,0.8); }
+        #waiting-label { width: 100%; max-width: 1200px; text-align: left; font-size: 18px; color: #f1c40f; text-transform: uppercase; margin-top: 10px; font-weight: bold; padding-left: 10px; }
+        #waiting-room { width: 100%; max-width: 1200px; height: 180px; background: rgba(255,255,255,0.03); margin-top: 5px; border-radius: 20px; display: flex; align-items: center; padding: 0 20px; overflow-x: auto; gap: 50px; border: 2px solid #444; box-sizing: border-box; }
+        .waiting-card { display: flex; flex-direction: column; align-items: center; min-width: 160px; }
+        .waiting-card img { width: 180px; height: 141px; object-fit: contain; transform: rotate(-8deg); }
+        .waiting-card span { font-size: 26px; font-weight: 900; margin-top: -25px; color: #fff; text-shadow: 3px 3px #000; text-transform: uppercase; }
+        
+        #bottom-controls { 
+            width: 100%; 
+            max-width: 1200px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 15px; 
+            background: rgba(0,0,0,0.8); 
+            padding: 10px 15px; 
+            border-radius: 0 0 20px 20px; 
+            z-index: 2000; 
+            border: 2px solid #444; 
+            border-top: none; 
+            box-sizing: border-box;
+            margin-bottom: 20px; 
+        }
+
+        #conn-status { font-size: 11px; display: flex; align-items: center; gap: 6px; color: #aaa; font-weight: bold; letter-spacing: 1px; }
+        .dot { width: 10px; height: 10px; background: #e74c3c; border-radius: 50%; }
+        .dot.online { background: #2ecc71; box-shadow: 0 0 10px #2ecc71; }
+        #player-tools { display: flex; gap: 8px; border-left: 1px solid #333; border-right: 1px solid #333; padding: 0 15px; }
+        #player-name { padding: 6px; background: #000; border: 1px solid #444; color: #2ecc71; border-radius: 4px; font-size: 11px; width: 100px; outline: none; }
+        .btn-action { padding: 6px 10px; background: #333; border: 1px solid #555; color: white; cursor: pointer; border-radius: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
+
+        #btn-config { padding: 6px 12px; background: #222; border: 1px solid #555; color: #fff; cursor: pointer; border-radius: 5px; font-size: 11px; font-weight: bold; }
+        #btn-config:hover { border-color: gold; color: gold; }
+
+        .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 450px; background: #151515; border: 2px solid gold; border-radius: 15px; padding: 25px; z-index: 3000; display: none; box-shadow: 0 0 100px #000; }
+        .modal h3 { color: gold; margin-top: 0; text-align: center; letter-spacing: 2px; }
+        .input-row { display: flex; gap: 8px; margin-bottom: 20px; }
+        .input-row input, .input-row select { flex: 1; padding: 12px; background: #000; border: 1px solid #444; color: white; border-radius: 6px; }
+        .input-row button { padding: 0 20px; background: #2ecc71; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 6px; }
+        #event-list { max-height: 250px; overflow-y: auto; background: #0a0a0a; padding: 10px; border-radius: 8px; border: 1px solid #222; }
+        .event-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #1a1a1a; font-size: 14px; align-items: center; }
+        .btn-del { color: #ff4d4d; cursor: pointer; font-weight: bold; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+    <canvas id="game" width="1100" height="650"></canvas>
+    
+    <div id="waiting-label">🔥 PRÓXIMOS DESAFIANTES:</div>
+    <div id="waiting-room"></div>
+
+    <div id="bottom-controls">
+        <div id="conn-status"><div id="connDot" class="dot"></div> TIKFINITY</div>
+        <div id="player-tools">
+            <input type="text" id="player-name" placeholder="SEU NOME">
+            <button class="btn-action" onclick="playerSelfSpawn()">Entrar</button>
+            <button class="btn-action" onclick="playerSelfNitro()">Nitro</button>
+        </div>
+        <button id="btn-config" onclick="toggleModal()">⚙️ CONFIGURAÇÕES</button>
+    </div>
+
+    <div id="configModal" class="modal">
+        <h3>CONFIGURAR COMANDOS</h3>
+        <div class="input-row">
+            <input type="text" id="cmdInput" placeholder="Ex: br, us, rosa">
+            <select id="actionSelect">
+                <option value="SPAWN_RANDOM">Spawn Aleatório</option>
+                <option value="SPAWN_B">Spawn BR (Modelo B)</option>
+                <option value="SPAWN_P">Spawn US (Modelo P)</option>
+                <option value="SPAWN_A">Spawn AL (Modelo A)</option>
+                <option value="SPAWN_C">Spawn JN (Modelo C)</option>
+                <option value="NITRO_D4">Nitro Leve (D4)</option>
+                <option value="NITRO_D2">Nitro Médio (D2)</option>
+                <option value="NITRO_D3">Super Nitro (D3)</option>
+            </select>
+            <button onclick="addEvent()">+</button>
+        </div>
+        <div id="event-list"></div>
+        <button onclick="toggleModal()" style="width:100%; margin-top:15px; padding:12px; background:#444; border:none; color:white; border-radius:6px; cursor:pointer;">FECHAR</button>
+    </div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const RANKING_H = 120; // Aumentado para caber 2 linhas de ranking
+const LANE_H = 135;
+const PADDING_TOP = 140;
+
+const PATH = "assets/";
+const sfx2 = new Audio(PATH + 'au2.ogg');
+const sfx3 = new Audio(PATH + 'au3.mp3');
+const sfx4 = new Audio(PATH + 'au4.ogg');
+sfx4.loop = true;
+
+let eventMappings = JSON.parse(localStorage.getItem('gp_events')) || {
+    "br": "SPAWN_B", "us": "SPAWN_P", "jn": "SPAWN_C", "al": "SPAWN_A", "top": "SPAWN_RANDOM",
+    "up": "NITRO_D4", "rosa": "NITRO_D2", "coração de dedo": "NITRO_D3"
+};
+
+function toggleModal() {
+    const m = document.getElementById('configModal');
+    m.style.display = (m.style.display === 'block') ? 'none' : 'block';
+    renderEvents();
+}
+
+function addEvent() {
+    const cmd = document.getElementById('cmdInput').value.trim().toLowerCase();
+    const act = document.getElementById('actionSelect').value;
+    if(cmd) { eventMappings[cmd] = act; localStorage.setItem('gp_events', JSON.stringify(eventMappings)); renderEvents(); document.getElementById('cmdInput').value = ''; }
+}
+
+function removeEvent(cmd) {
+    delete eventMappings[cmd];
+    localStorage.setItem('gp_events', JSON.stringify(eventMappings));
+    renderEvents();
+}
+
+function renderEvents() {
+    document.getElementById('event-list').innerHTML = Object.entries(eventMappings).map(([cmd, act]) => `
+        <div class="event-item">
+            <span><b>${cmd}</b> → ${act}</span>
+            <span class="btn-del" onclick="removeEvent('${cmd}')">REMOVER</span>
+        </div>
+    `).join('');
+}
+
+function connectTikFinity() {
+    const socket = new WebSocket('ws://localhost:21213/');
+    socket.onopen = () => document.getElementById('connDot').classList.add('online');
+    socket.onmessage = (e) => {
+        const res = JSON.parse(e.data);
+        if (!res.data) return;
+        const user = res.data.nickname || res.data.username;
+        const event = res.event.toLowerCase();
+
+        if (event === "like") {
+            const likes = res.data.likeCount || 1;
+            const likeRules = Object.entries(eventMappings)
+                .filter(([cmd]) => cmd === "like" || cmd.startsWith("like:"))
+                .map(([cmd, action]) => ({ min: cmd.includes(":") ? parseInt(cmd.split(":")[1]) : 1, action }))
+                .sort((a, b) => b.min - a.min);
+
+            for (const rule of likeRules) {
+                if (likes >= rule.min) {
+                    if (rule.action.startsWith("SPAWN_")) handleNewPlayer(rule.action.split("_")[1].toLowerCase(), user);
+                    else if (rule.action.startsWith("NITRO_")) spawnPowerForType(rule.action, user);
+                    break;
+                }
+            }
+            return;
+        }
+        if (event === "follow" || event === "join" || event === "member") {
+            const action = eventMappings[event];
+            if (action && action.startsWith("SPAWN_")) handleNewPlayer(action.split("_")[1].toLowerCase(), user);
+            else if (action && action.startsWith("NITRO_")) spawnPowerForType(action, user);
+            return;
+        }
+        let raw = (event === "chat") ? res.data.comment : res.data.giftName;
+        if (!raw) return;
+        const action = eventMappings[raw.toLowerCase().trim()];
+        if (action && action.startsWith("SPAWN_")) handleNewPlayer(action.split("_")[1].toLowerCase(), user);
+        else if (action && action.startsWith("NITRO_")) spawnPowerForType(action, user);
+    };
+    socket.onclose = () => { document.getElementById('connDot').classList.remove('online'); setTimeout(connectTikFinity, 5000); };
+}
+
+const DISTANCIA_FINAL = 12000;
+let raceStarted = false, winnerDeclared = false, showPodiumScreen = false, cameraX = 0, frameCounter = 0, countdown = -1;
+let runners = [], waitingQueue = [], activeFoods = [];
+
+const spritesPista = { p: [], a: [], b: [], c: [] };
+const spritesRanking = { p: new Image(), a: new Image(), b: new Image(), c: new Image() };
+const powerConfig = {
+    NITRO_D4: { img: new Image(), file: 'd4.webp', boost: 8.0, duration: 45, color: '#ff00ff', size: 75 },
+    NITRO_D2: { img: new Image(), file: 'd2.png', boost: 15.0, duration: 65, color: '#00ccff', size: 105 }, 
+    NITRO_D3: { img: new Image(), file: 'd3.png', boost: 25.0, duration: 85, color: '#ff0000', size: 130 } 
+};
+
+function loadAssets() {
+    ['p', 'a', 'b', 'c'].forEach(char => {
+        for(let i=0; i<3; i++) {
+            let img = new Image(); img.src = i === 0 ? `${PATH}${char}.png` : `${PATH}${char}${i}.png`;
+            spritesPista[char].push(img);
+        }
+        spritesRanking[char].src = `${PATH}${char}1.png`;
+    });
+    Object.values(powerConfig).forEach(p => p.img.src = `${PATH}${p.file}`);
+}
+
+function handleNewPlayer(type, userName) {
+    if (runners.some(r => r.name === userName) || waitingQueue.some(w => w.name === userName)) return;
+    const finalType = (type === 'random') ? ['p', 'a', 'b', 'c'][Math.floor(Math.random() * 4)] : type;
+    const pData = { type: finalType, name: userName, x: 150, boostQueue: [], boostActive: false, boostColor: 'white', currentFrame: 0, finished: false, rank: 0, baseSpeed: 7.5 + Math.random() * 2 };
+    if (runners.length < 4 && !raceStarted && !showPodiumScreen) {
+        pData.y = runners.length * LANE_H + PADDING_TOP + (LANE_H/2);
+        runners.push(pData);
+        if (runners.length === 4) startCountdown();
+    } else {
+        waitingQueue.push(pData);
+        updateQueueUI();
+    }
+}
+
+function playerSelfSpawn() { const n = document.getElementById('player-name').value.trim(); if (n) handleNewPlayer('random', n); }
+function playerSelfNitro() {
+    const n = document.getElementById('player-name').value.trim();
+    const p = runners.find(r => r.name === n);
+    if (p && !p.finished && raceStarted) spawnPowerForType("NITRO_D3", n); 
+}
+
+function spawnPowerForType(powerKey, userName) {
+    if (!raceStarted || winnerDeclared) return;
+    const runner = runners.find(r => r.name === userName);
+    if (runner && !runner.finished) {
+        activeFoods.push({ powerKey, x: runner.x + 850 + (Math.random() * 250), y: runner.y, targetType: runner.type, targetName: runner.name, collected: false });
+    }
+}
+
+function updateQueueUI() {
+    document.getElementById('waiting-room').innerHTML = waitingQueue.map(p => `
+        <div class="waiting-card"><img src="${PATH}${p.type}1.png"><span>${p.name}</span></div>
+    `).join('');
+}
+
+function startCountdown() {
+    countdown = 0;
+    setTimeout(() => { sfx2.play(); }, 800);
+    setTimeout(() => { countdown = 1; sfx3.play(); }, 800); 
+    setTimeout(() => { 
+        countdown = 2; raceStarted = true; sfx4.play(); 
+        setTimeout(() => countdown = -1, 1200); 
+    }, 1600);
+}
+
+function autoReset() {
+    showPodiumScreen = true; sfx4.pause(); sfx4.currentTime = 0;
+    setTimeout(() => {
+        const win = runners.find(r => r.rank === 1);
+        showPodiumScreen = false; raceStarted = false; winnerDeclared = false; cameraX = 0; activeFoods = [];
+        if(win) { 
+            win.x = 150; win.finished = false; win.rank = 0; win.boostQueue = []; 
+            runners = [win, ...waitingQueue.splice(0, 3)]; 
+        } else { runners = waitingQueue.splice(0, 4); }
+        runners.forEach((r, i) => r.y = i * LANE_H + PADDING_TOP + (LANE_H/2));
+        updateQueueUI();
+        if (runners.length === 4) startCountdown();
+    }, 5000);
+}
+
+function update() {
+    if (showPodiumScreen) {
+        const winners = [...runners].sort((a, b) => a.rank - b.rank);
+        ctx.fillStyle = "black"; ctx.fillRect(0, 0, 1100, 650);
+        ctx.textAlign = "center"; ctx.font = "bold 45px Arial"; ctx.fillStyle = "gold";
+        ctx.fillText("PÓDIO DA RODADA", 550, 70);
+        winners.forEach((r, i) => {
+            const y = 180 + (i * 110);
+            ctx.fillStyle = (i === 0) ? "gold" : "white";
+            ctx.textAlign = "right"; ctx.fillText(`${i+1}º`, 380, y + 20);
+            ctx.textAlign = "left"; ctx.fillText(r.name, 680, y + 20);
+            if (spritesPista[r.type][1].complete) ctx.drawImage(spritesPista[r.type][1], 440, y - 70, 180, 180);
+        });
+        requestAnimationFrame(update); return;
+    }
+
+    ctx.clearRect(0, 0, 1100, 650);
+    frameCounter++;
+    if (raceStarted && !winnerDeclared) {
+        let maxPos = Math.max(...runners.map(r => r.x));
+        cameraX += (Math.min(maxPos - 350, DISTANCIA_FINAL - 800) - cameraX) * 0.15;
+    }
+
+    ctx.save(); ctx.translate(-cameraX, 0);
+    for (let i = 0; i < 4; i++) {
+        const y = i * LANE_H + PADDING_TOP;
+        ctx.fillStyle = (i % 2 === 0) ? "#111" : "#161616";
+        ctx.fillRect(cameraX - 100, y, 1300, LANE_H);
+        ctx.strokeStyle = "rgba(255,255,255,0.15)";
+        ctx.setLineDash([70, 30]); ctx.lineDashOffset = cameraX * 2;
+        ctx.beginPath(); ctx.moveTo(cameraX, y + (LANE_H/2)); ctx.lineTo(cameraX + 1100, y + (LANE_H/2)); ctx.stroke();
+        ctx.setLineDash([]); ctx.strokeStyle = "#333"; ctx.strokeRect(cameraX-100, y, 1300, LANE_H);
+        ctx.fillStyle = "white";
+        for(let row=0; row<5; row++) { ctx.fillRect(DISTANCIA_FINAL, y + (row * (LANE_H/5)), 45, (LANE_H/5)); ctx.fillStyle = (ctx.fillStyle === "white") ? "black" : "white"; }
+    }
+
+    activeFoods.forEach(f => {
+        if (!f.collected) {
+            const conf = powerConfig[f.powerKey];
+            const pulse = Math.sin(frameCounter * 0.2) * 8;
+            ctx.save(); ctx.shadowBlur = 20; ctx.shadowColor = conf.color;
+            if(conf.img.complete) ctx.drawImage(conf.img, f.x - (conf.size+pulse)/2, f.y - (conf.size+pulse)/2, conf.size+pulse, conf.size+pulse);
+            ctx.restore();
+            runners.forEach(r => { if (!r.finished && r.name === f.targetName && Math.abs(r.x - f.x) < 100) { f.collected = true; r.boostColor = conf.color; for(let i=0; i<conf.duration; i++) r.boostQueue.push(conf.boost); } });
+        }
+    });
+
+    runners.forEach(r => {
+        if (raceStarted && !r.finished) {
+            let b = r.boostQueue.length > 0 ? r.boostQueue.shift() : 0; r.boostActive = b > 0;
+            r.x += r.baseSpeed + b + (Math.random() * 1.5);
+            if (frameCounter % 3 === 0) r.currentFrame = (r.currentFrame + 1) % 3;
+            if (r.x >= DISTANCIA_FINAL) { r.finished = true; r.rank = runners.filter(p => p.finished).length; if(r.rank === 1) winnerDeclared = true; if(runners.every(p => p.finished)) autoReset(); }
+        }
+        const img = spritesPista[r.type][r.currentFrame];
+        if (img && img.complete) {
+            ctx.save(); ctx.translate(r.x, r.y);
+            if (r.boostActive) { ctx.shadowBlur = 40; ctx.shadowColor = r.boostColor; }
+            ctx.rotate(-15 * Math.PI / 180); ctx.drawImage(img, -115, -115, 230, 230); ctx.restore();
+            ctx.fillStyle = "white"; ctx.font = "bold 30px Arial"; ctx.textAlign = "center";
+            ctx.fillText(r.finished ? `${r.rank}º ${r.name}` : r.name, r.x, r.y - 60);
+        }
+    });
+    ctx.restore();
+
+    // ==========================================
+    // RANKING EM TEMPO REAL EM DUAS COLUNAS
+    // ==========================================
+    ctx.fillStyle = "rgba(0,0,0,0.95)"; ctx.fillRect(0, 0, 1100, RANKING_H);
+    [...runners].sort((a, b) => b.x - a.x).forEach((r, i) => {
+        // Coluna 1 (X=50) para índices 0 e 2 | Coluna 2 (X=570) para índices 1 e 3
+        const colX = (i % 2 === 0) ? 50 : 570;
+        // Linha 1 (Y=5) para índices 0 e 1 | Linha 2 (Y=55) para índices 2 e 3
+        const rowY = (i < 2) ? 5 : 60;
+
+        if (spritesRanking[r.type].complete) {
+            ctx.drawImage(spritesRanking[r.type], colX, rowY, 60, 60);
+        }
+        
+        ctx.fillStyle = (i === 0) ? "gold" : "white"; 
+        ctx.font = "bold 26px Arial"; 
+        ctx.textAlign = "left";
+        ctx.fillText(`${i+1}º ${r.name.substring(0,12)}`, colX + 70, rowY + 40);
+    });
+
+    if (countdown >= 0) {
+        const cx = 550, cy = 350;
+        ctx.fillStyle = "#111"; ctx.roundRect(cx - 45, cy - 120, 90, 240, 15); ctx.fill();
+        const lts = [{c:"red",a:countdown===0},{c:"yellow",a:countdown===1},{c:"#00ff00",a:countdown===2}];
+        lts.forEach((l, i) => {
+            ctx.beginPath(); ctx.arc(cx, cy - 80 + (i * 80), 30, 0, Math.PI * 2);
+            ctx.fillStyle = l.a ? l.c : "#000"; if (l.a) { ctx.shadowBlur = 40; ctx.shadowColor = l.c; }
+            ctx.fill(); ctx.shadowBlur = 0;
+        });
+    }
+    requestAnimationFrame(update);
+}
+loadAssets(); connectTikFinity(); update();
+</script>
+</body>
+</html>
